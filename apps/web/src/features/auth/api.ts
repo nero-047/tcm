@@ -6,7 +6,10 @@ export async function signIn(email: string, password: string) {
     email,
     password,
   });
-  return data as { user: User; tenants: { id: number; name: string; slug: string }[] };
+  if (typeof window !== "undefined") {
+    localStorage.setItem("accessToken", data.accessToken);
+  }
+  return data as { accessToken: string; user: User; tenants: { id: number; name: string; slug: string }[] };
 }
 
 export async function signUp(name: string, email: string, password: string) {
@@ -24,5 +27,6 @@ export async function getMe() {
 }
 
 export async function signOut() {
+  localStorage.removeItem("accessToken");
   await apiClient.post("/api/v1/auth/sign-out");
 }
