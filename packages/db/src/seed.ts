@@ -5,10 +5,17 @@ import {
   pipelines, pipelineStages,
   contacts, companies, deals, tasks,
 } from "./schema";
+import { sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
 async function seed() {
   console.log("Seeding database...");
+
+  await db.execute(sql`TRUNCATE TABLE
+    tasks, deals, contacts, companies, pipeline_stages, pipelines,
+    memberships, sessions, audit_logs, activities, notes,
+    tenants, users
+  RESTART IDENTITY CASCADE`);
 
   const passwordHash = await bcrypt.hash("password123", 12);
 
