@@ -1,9 +1,16 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { db, contacts, companies, deals, tasks } from "@crm/db";
-import { eq, and, sql } from "drizzle-orm";
+import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
+import { db, contacts, companies, deals, tasks, pipelines, pipelineStages, activities } from "@crm/db";
+import { eq, and, sql, desc } from "drizzle-orm";
 import { AuditService } from "../common/audit.service";
 
-const TABLES = { contacts, companies, deals, tasks } as const;
+const TABLES = { contacts, companies, deals, tasks, pipelines, pipelineStages } as const;
+
+const VALIDATORS: Record<string, (data: any) => any> = {
+  contacts: (d) => d,
+  companies: (d) => d,
+  deals: (d) => d,
+  tasks: (d) => d,
+};
 
 @Injectable()
 export class CrudService {
@@ -19,6 +26,7 @@ export class CrudService {
   async create(entity: string, tenantId: number, data: any, userId?: number) {
     const table = (TABLES as any)[entity];
     if (!table) throw new NotFoundException("Unknown entity");
+    VALIDATORS[entity]?.(data);
 
     const result = await db.insert(table).values({ ...data, tenantId }).returning();
     const record = (result as any[])[0];
@@ -27,6 +35,8 @@ export class CrudService {
       tenantId, userId, action: "create", entityType: entity,
       entityId: record?.id, newValue: data,
     });
+
+    await this.logActivity(tenantId, userId, "create", entity, record?.id, `${entity} created`);
 
     return record;
   }
@@ -55,6 +65,8 @@ export class CrudService {
       entityId: id, oldValue: old, newValue: data,
     });
 
+    await this.logActivity(tenantId, userId, "update", entity, id, `${entity} updated`);
+
     return record;
   }
 
@@ -82,5 +94,30 @@ export class CrudService {
       deals: await getCount(deals),
       tasks: await getCount(tasks),
     };
+  }
+
+  async getPipelineStages(tenantId: number, pipelineId: number) {
+    const [pipeline] = await db.select().from(pipelines)
+      .where(and(eq(pipelines.id, pipelineId), eq(pipelines.tenantId, tenantId))).limit(1);
+    if (!pipeline) throw new NotFoundException("Pipeline not found");
+
+    return await db.select().from(pipelineStages)
+      .where(eq(pipelineStages.pipelineId, pipelineId))
+      .orderBy(pipelineStages.order);
+  }
+
+  async getActivities(tenantId: number, limit = 50) {
+    const result = await db.select({
+      id: activities.id, type: activities.type, description: activities.description,
+      entityType: activities.entityType, entityId: activities.entityId,
+      createdAt: activities.createdAt,
+    }).from(activities).where(eq(activities.tenantId, tenantId))
+      .orderBy(desc(activities.createdAt)).limit(limit);
+    return result;
+  }
+
+  private async logActivity(tenantId: number, userId: number | undefined, type: string, entityType: string, entityId: number, description: string) {
+    if (!userId) return;
+    await db.insert(activities).values({ tenantId, userId, type, entityType, entityId, description });
   }
 }

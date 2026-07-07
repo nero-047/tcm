@@ -1,9 +1,2 @@
-"use client";
-
-export default function TasksPage() {
-  return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold">Tasks</h1>
-    </div>
-  );
-}
+import TasksPage from "@/features/tasks/page-client";
+export default function Page() { return <TasksPage />; }

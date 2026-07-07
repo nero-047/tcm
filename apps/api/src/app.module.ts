@@ -3,6 +3,7 @@ import { ThrottlerModule } from "@nestjs/throttler";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { CrudModule } from "./crud/crud.module";
+import { TenantsModule } from "./tenants/tenants.module";
 import { CommonModule } from "./common/common.module";
 
 @Module({
@@ -11,6 +12,7 @@ import { CommonModule } from "./common/common.module";
     CommonModule,
     AuthModule,
     UsersModule,
+    TenantsModule,
     CrudModule,
   ],
 })

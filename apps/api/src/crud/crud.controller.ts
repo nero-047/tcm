@@ -1,9 +1,17 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, Req, UseGuards } from "@nestjs/common";
+import { Controller, Get, Post, Put, Delete, Param, Body, Req, UseGuards, HttpCode } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { CrudService } from "./crud.service";
 import { TenantGuard } from "../common/tenant.guard";
 import { db, tenants } from "@crm/db";
 import { eq } from "drizzle-orm";
+import { createContactSchema, createCompanySchema, createDealSchema, createTaskSchema } from "@crm/shared";
+
+const SCHEMAS: Record<string, (d: unknown) => any> = {
+  contacts: (d) => createContactSchema.parse(d),
+  companies: (d) => createCompanySchema.parse(d),
+  deals: (d) => createDealSchema.parse(d),
+  tasks: (d) => createTaskSchema.parse(d),
+};
 
 @UseGuards(AuthGuard("jwt"), TenantGuard)
 @Controller(":tenantSlug")
@@ -18,14 +26,22 @@ export class CrudController {
 
   @Get("dashboard/summary")
   async summary(@Param("tenantSlug") slug: string) {
-    const tenantId = await this.resolveTenant(slug);
-    return this.crud.summary(tenantId);
+    return this.crud.summary(await this.resolveTenant(slug));
+  }
+
+  @Get("activities")
+  async activities(@Param("tenantSlug") slug: string) {
+    return this.crud.getActivities(await this.resolveTenant(slug));
+  }
+
+  @Get("pipelines/:id/stages")
+  async pipelineStages(@Param("tenantSlug") slug: string, @Param("id") id: string) {
+    return this.crud.getPipelineStages(await this.resolveTenant(slug), Number(id));
   }
 
   @Get(":entity")
   async list(@Param("tenantSlug") slug: string, @Param("entity") entity: string) {
-    const tenantId = await this.resolveTenant(slug);
-    return this.crud.list(entity as any, tenantId);
+    return this.crud.list(entity, await this.resolveTenant(slug));
   }
 
   @Post(":entity")
@@ -35,8 +51,8 @@ export class CrudController {
     @Body() body: Record<string, unknown>,
     @Req() req: any,
   ) {
-    const tenantId = await this.resolveTenant(slug);
-    return this.crud.create(entity as any, tenantId, body, req.user?.userId);
+    const data = SCHEMAS[entity]?.(body) ?? body;
+    return this.crud.create(entity, await this.resolveTenant(slug), data, req.user?.userId);
   }
 
   @Get(":entity/:id")
@@ -45,8 +61,7 @@ export class CrudController {
     @Param("entity") entity: string,
     @Param("id") id: string,
   ) {
-    const tenantId = await this.resolveTenant(slug);
-    return this.crud.get(entity as any, tenantId, Number(id));
+    return this.crud.get(entity, await this.resolveTenant(slug), Number(id));
   }
 
   @Put(":entity/:id")
@@ -57,18 +72,17 @@ export class CrudController {
     @Body() body: Record<string, unknown>,
     @Req() req: any,
   ) {
-    const tenantId = await this.resolveTenant(slug);
-    return this.crud.update(entity as any, tenantId, Number(id), body, req.user?.userId);
+    return this.crud.update(entity, await this.resolveTenant(slug), Number(id), body, req.user?.userId);
   }
 
   @Delete(":entity/:id")
+  @HttpCode(204)
   async delete(
     @Param("tenantSlug") slug: string,
     @Param("entity") entity: string,
     @Param("id") id: string,
     @Req() req: any,
   ) {
-    const tenantId = await this.resolveTenant(slug);
-    return this.crud.delete(entity as any, tenantId, Number(id), req.user?.userId);
+    await this.crud.delete(entity, await this.resolveTenant(slug), Number(id), req.user?.userId);
   }
 }
