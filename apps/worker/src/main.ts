@@ -2,8 +2,10 @@ import "dotenv/config";
 import { Worker } from "bullmq";
 import { createTransport } from "nodemailer";
 
+const redisUrl = new URL(process.env.REDIS_URL ?? "redis://localhost:6379");
 const connection = {
-  host: process.env.REDIS_URL ?? "redis://localhost:6379",
+  host: redisUrl.hostname,
+  port: Number(redisUrl.port) || 6379,
 };
 
 const transporter = createTransport({
