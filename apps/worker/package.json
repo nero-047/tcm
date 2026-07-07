@@ -1,0 +1,26 @@
+{
+  "name": "@crm/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc",
+    "start": "node dist/main",
+    "start:prod": "node dist/main",
+    "lint": "eslint \"{src,test}/**/*.ts\""
+  },
+  "dependencies": {
+    "@crm/db": "workspace:*",
+    "@crm/shared": "workspace:*",
+    "bullmq": "^5.79.3",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.11.1",
+    "nodemailer": "^6.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/nodemailer": "^6.4.17",
+    "tsx": "^4.0.0",
+    "typescript": "^5.7.3"
+  }
+}
